@@ -114,6 +114,65 @@ const pressKey = (keyName) => `
   return 'pressed';
 })()`;
 
+const setPanelButton = (enabled) => `
+(() => {
+  const superbar = globalThis.__smoke.superbar;
+  superbar._closeSearch({ preserveSession: false });
+  superbar._settings.set_boolean('panel-button-enabled', ${enabled});
+  return 'set';
+})()`;
+
+// -1 means directly before quick settings; null means there is no button.
+const panelState = `
+(() => {
+  const button = Main.panel.statusArea['${SUPERBAR_UUID}'];
+  const children = Main.panel._rightBox.get_children();
+  const quickSettings = Main.panel.statusArea.quickSettings.container;
+  return {
+    open: globalThis.__smoke.superbar._searchOpen,
+    offset: button
+      ? children.indexOf(button.container) - children.indexOf(quickSettings)
+      : null,
+  };
+})()`;
+
+const pressPanelButton = (device) => `
+(() => {
+  const Clutter = imports.gi.Clutter;
+  const GLib = imports.gi.GLib;
+  const { pointer, touch } = globalThis.__smoke;
+  const button = Main.panel.statusArea['${SUPERBAR_UUID}'];
+  const [left, top] = button.get_transformed_position();
+  const [width, height] = button.get_transformed_size();
+  const x = left + width / 2;
+  const y = top + height / 2;
+  if ('${device}' === 'touch') {
+    touch.notify_touch_down(GLib.get_monotonic_time(), 0, x, y);
+    touch.notify_touch_up(GLib.get_monotonic_time(), 0);
+  } else {
+    pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+  }
+  return 'pressed';
+})()`;
+
+const focusPanelButton = `
+(() => {
+  const superbar = globalThis.__smoke.superbar;
+  superbar._closeSearch({ preserveSession: false });
+  Main.panel.statusArea['${SUPERBAR_UUID}'].grab_key_focus();
+  return 'focused';
+})()`;
+
+// Locking disables the extension and rebuilds the panel around it.
+const lockAndUnlock = `
+(() => {
+  Main.sessionMode.pushMode('unlock-dialog');
+  Main.sessionMode.popMode('unlock-dialog');
+  return 'unlocked';
+})()`;
+
 /* Each check opens the bar itself rather than inheriting whatever the previous
  * one left behind, so a failure cannot cascade into the checks after it. */
 const CHECKS = [
@@ -172,6 +231,62 @@ const CHECKS = [
     input: pressKey("Escape"),
     expect: { open: false },
   },
+  {
+    name: "the panel button is absent by default",
+    open: openBar(),
+    input: pressKey("Escape"),
+    state: panelState,
+    expect: { offset: null },
+  },
+  {
+    name: "enabling the panel button puts it directly before quick settings",
+    open: setPanelButton(false),
+    input: setPanelButton(true),
+    state: panelState,
+    expect: { offset: -1 },
+  },
+  {
+    name: "clicking the panel button opens the bar",
+    open: setPanelButton(true),
+    input: pressPanelButton("pointer"),
+    state: panelState,
+    expect: { open: true },
+  },
+  {
+    name: "clicking the panel button again closes the bar",
+    open: openBar(),
+    input: pressPanelButton("pointer"),
+    state: panelState,
+    expect: { open: false },
+  },
+  {
+    name: "tapping the panel button opens the bar",
+    open: setPanelButton(true),
+    input: pressPanelButton("touch"),
+    state: panelState,
+    expect: { open: true },
+  },
+  {
+    name: "Enter on the focused panel button opens the bar",
+    open: focusPanelButton,
+    input: pressKey("Return"),
+    state: panelState,
+    expect: { open: true },
+  },
+  {
+    name: "the panel button keeps its place after locking and unlocking",
+    open: setPanelButton(true),
+    input: lockAndUnlock,
+    state: panelState,
+    expect: { offset: -1 },
+  },
+  {
+    name: "disabling the panel button removes it",
+    open: setPanelButton(true),
+    input: setPanelButton(false),
+    state: panelState,
+    expect: { offset: null },
+  },
 ];
 
 function compare(actual, expected) {
@@ -203,7 +318,7 @@ try {
     session.evalInShell(check.input);
     await sleep(SETTLE_MS);
 
-    const actual = session.evalJson(state);
+    const actual = session.evalJson(check.state ?? state);
     const failures = compare(actual, check.expect);
 
     if (failures.length === 0) {

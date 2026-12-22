@@ -38,6 +38,7 @@ Superbar preferences.
 | **System Actions**         | Start with `>`, `cmd`, `command`, or `action`                                    |
 | **Mode Switching**         | Tab cycles All results, Clipboard, System Actions, Weather, Dictionary          |
 | **Resumable Searches**     | Reopen the bar within five minutes to resume your previous search                |
+| **Top Panel Button**       | Optional search button next to quick settings; enable it in preferences          |
 | **Adaptive Ranking**       | Apps and actions you choose can rank higher; learned ranking is resettable       |
 | **Multi-monitor Support**  | Opens on the monitor you are currently using                                     |
 | **Clipboard Controls**     | Toggle monitoring, set the history limit, or clear saved history                 |

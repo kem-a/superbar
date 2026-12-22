@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Furkan
 
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
+import Atk from "gi://Atk";
 import St from "gi://St";
 import Clutter from "gi://Clutter";
 import Gio from "gi://Gio";
@@ -14,6 +15,7 @@ import Pango from "gi://Pango";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import * as ModalDialog from "resource:///org/gnome/shell/ui/modalDialog.js";
 import * as Dialog from "resource:///org/gnome/shell/ui/dialog.js";
+import * as PanelMenu from "resource:///org/gnome/shell/ui/panelMenu.js";
 import * as SystemActions from "resource:///org/gnome/shell/misc/systemActions.js";
 import * as Screenshot from "resource:///org/gnome/shell/ui/screenshot.js";
 import { Spinner } from "resource:///org/gnome/shell/ui/animation.js";
@@ -869,6 +871,8 @@ export default class SearchBar extends Extension {
     this._settings.connectObject(
       "changed::toggle-shortcut",
       () => this._ensureKeybinding(),
+      "changed::panel-button-enabled",
+      () => this._syncPanelButton(),
       "changed::bar-width",
       () => {
         this._repositionContainer();
@@ -926,6 +930,58 @@ export default class SearchBar extends Extension {
     });
 
     this._startClipboardMonitoring();
+    this._syncPanelButton();
+  }
+
+  _syncPanelButton() {
+    this._panelButton?.destroy();
+    this._panelButton = null;
+    if (!this._settings.get_boolean("panel-button-enabled")) return;
+
+    const button = new PanelMenu.Button(0.0, "Superbar", true);
+    this._panelButton = button;
+    button.accessible_role = Atk.Role.BUTTON;
+    button.add_child(
+      new St.Icon({
+        icon_name: "system-search-symbolic",
+        style_class: "system-status-icon",
+      }),
+    );
+
+    const clickGesture = new Clutter.ClickGesture();
+    clickGesture.connect("recognize", () => this._toggleSearch());
+    button.add_action(clickGesture);
+
+    // The panel is keyboard navigable, so the button has to answer keys too.
+    button.connect("captured-event", (_actor, event) => {
+      if (event.type() !== Clutter.EventType.KEY_RELEASE)
+        return Clutter.EVENT_PROPAGATE;
+
+      const key = event.get_key_symbol();
+      if (
+        key !== Clutter.KEY_Return &&
+        key !== Clutter.KEY_KP_Enter &&
+        key !== Clutter.KEY_space
+      ) {
+        return Clutter.EVENT_PROPAGATE;
+      }
+
+      this._toggleSearch();
+      return Clutter.EVENT_STOP;
+    });
+
+    Main.panel.addToStatusArea(this.uuid, button, 0, "right");
+
+    // Unlocking re-appends GNOME's own indicators after extensions are enabled,
+    // so the button has to follow quick settings rather than keep an index.
+    const box = Main.panel._rightBox;
+    const placeButton = () => {
+      const quickSettings = Main.panel.statusArea.quickSettings?.container;
+      if (quickSettings?.get_parent() === box)
+        box.set_child_below_sibling(button.container, quickSettings);
+    };
+    box.connectObject("child-added", placeButton, button);
+    placeButton();
   }
 
   // Mutter keeps the grab in sync with the GSettings key on its own, so this
@@ -1136,6 +1192,8 @@ export default class SearchBar extends Extension {
       Main.wm.removeKeybinding(TOGGLE_KEYBINDING_NAME);
       this._keybindingAdded = false;
     }
+    this._panelButton?.destroy();
+    this._panelButton = null;
     this._conflictDialog?.close();
     this._conflictDialog = null;
     this._removeSource("_conflictPromptId");

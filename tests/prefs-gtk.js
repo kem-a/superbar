@@ -84,6 +84,21 @@ function findRow(widget, typeName) {
   return null;
 }
 
+function findRowByTitle(widget, title) {
+  if (widget instanceof Adw.PreferencesRow && widget.title === title) return widget;
+
+  for (
+    let child = widget.get_first_child();
+    child;
+    child = child.get_next_sibling()
+  ) {
+    const found = findRowByTitle(child, title);
+    if (found) return found;
+  }
+
+  return null;
+}
+
 // GTK assigns the initial focus and maps surfaces from the main loop, so state
 // that a real window would settle into needs the loop pumped first.
 function settle(iterations = 200) {
@@ -195,6 +210,19 @@ check("the shortcut row is built into the window", keybindingRow !== null);
 check("the restore row is built into the window", replacedRow !== null);
 
 const settings = prefs.getSettings();
+
+// ── The top panel button toggle ─────────────────────────────────────────────
+
+{
+  const panelButtonRow = findRowByTitle(window, "Show Search Button");
+  check("the panel button toggle is built into the window", panelButtonRow !== null);
+  check("the panel button is off by default", panelButtonRow?.active === false);
+  if (panelButtonRow) panelButtonRow.active = true;
+  check(
+    "switching the toggle on enables the panel button",
+    settings.get_boolean("panel-button-enabled") === true,
+  );
+}
 
 // ── The capture dialog ──────────────────────────────────────────────────────
 

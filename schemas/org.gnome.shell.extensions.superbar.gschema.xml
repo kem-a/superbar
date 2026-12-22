@@ -112,6 +112,11 @@ Copyright (C) 2026 Furkan
       <summary>Adaptive Ranking History</summary>
       <description>Internal history of selected application identifiers and named system actions.</description>
     </key>
+    <key name="panel-button-enabled" type="b">
+      <default>false</default>
+      <summary>Show Top Panel Button</summary>
+      <description>Show a search button in the top panel, directly before the quick settings menu.</description>
+    </key>
     <key name="bar-width" type="i">
       <default>640</default>
       <range min="400" max="1200"/>

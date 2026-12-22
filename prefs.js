@@ -462,6 +462,18 @@ export default class SuperbarPreferences extends ExtensionPreferences {
     row.onReplacedChanged = () => replacedRow.sync();
     replacedRow.onRestored = () => row.syncState();
 
+    // ── Top panel group ─────────────────────────────────────────────────────
+    const panelGroup = new Adw.PreferencesGroup({ title: "Top Panel" });
+    shortcutPage.add(panelGroup);
+
+    addSwitchSettingRow(
+      panelGroup,
+      settings,
+      "panel-button-enabled",
+      "Show Search Button",
+      "Add a button next to the quick settings menu that opens Superbar",
+    );
+
     // ── Search group ────────────────────────────────────────────────────────
     const searchGroup = new Adw.PreferencesGroup({
       title: "Search",
